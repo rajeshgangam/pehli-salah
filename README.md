@@ -2,7 +2,9 @@
 
 Voice-first symptom triage for India. Speak in your language, get a spoken answer on **how urgent it is and what to do**.
 
-> Guidance only, not a diagnosis. Emergency number in India: **108**.
+> Guidance only, not a diagnosis. Emergency numbers in India: **108** (ambulance) and **112** (any emergency).
+
+**Demo video (2 min):** https://youtu.be/hmnZ9kp2ys0 · **Pitch deck:** [submission/PehliSalah_pitch_deck.pdf](submission/PehliSalah_pitch_deck.pdf)
 
 ## Run (no keys needed)
 
