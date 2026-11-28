@@ -38,6 +38,10 @@ model is used only where language flexibility is needed (understanding speech, s
 
 Failure behaviour: if the LLM is down, refuses, or returns a bad translation, the app silently falls back to the offline path (see `notes` in the API response and UI).
 
+## Voices
+
+A **Voice** picker under the language buttons lists the voices installed on the device (best first), with a Test button and a speed slider. If a device has no voice for a language, the Docker image provides a **built-in basic offline voice** (espeak-ng, Hindi/Telugu/English), so answers are still spoken; if that is unavailable the answer is shown as text. Emergency answers say call **108** (ambulance) or **112** (any emergency). Pehli Salah does not replace emergency services.
+
 ## Try it: sample prompts
 
 The left sidebar lists 16 example prompts in English, Hindi and Telugu (chest pain, fever, bites, first aid, private health). Tap one to run it; two-step ones show a "Next, try answering" chip. The list lives in `app/samples.py` and `tests/test_samples.py` runs every sample through the pipeline and checks its stated urgency, so every example shown is tested.

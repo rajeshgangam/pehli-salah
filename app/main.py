@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import logging
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -83,9 +85,36 @@ def samples():
     return [{k: v for k, v in x.items() if k != "expect"} | {"expect": x["expect"]} for x in SAMPLES]
 
 
+ESPEAK = shutil.which("espeak-ng") or shutil.which("espeak")
+ESPEAK_VOICE = {"en": "en-gb-x-rp", "hi": "hi", "te": "te"}
+
+
+class TtsRequest(BaseModel):
+    text: str
+    lang: str = "en"
+
+
+@app.post("/api/tts")
+def tts(req: TtsRequest):
+    """Basic offline voice (espeak-ng) so spoken answers work even when the browser has no voice."""
+    if not ESPEAK:
+        return Response(status_code=503, content="no offline voice installed")
+    lang = req.lang if req.lang in ESPEAK_VOICE else "en"
+    text = req.text.strip()[:3000]
+    if not text:
+        return Response(status_code=400, content="empty text")
+    try:  # argument list, no shell: the text can never be interpreted as a command
+        out = subprocess.run([ESPEAK, "-v", ESPEAK_VOICE[lang], "-s", "145", "--stdout", text],
+                             capture_output=True, timeout=15, check=True)
+    except (subprocess.SubprocessError, OSError) as e:
+        log.warning("offline tts failed: %s", e)
+        return Response(status_code=503, content="offline voice failed")
+    return Response(content=out.stdout, media_type="audio/wav")
+
+
 @app.get("/api/health")
 def health():
-    return {"ok": True, "llm": llm.enabled(), "model": llm.MODEL if llm.enabled() else None}
+    return {"ok": True, "llm": llm.enabled(), "model": llm.MODEL if llm.enabled() else None, "tts": bool(ESPEAK)}
 
 
 @app.get("/")

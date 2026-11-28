@@ -7,9 +7,9 @@ pre-written translations are used, so the product never depends on a key to be s
 
 CATALOG: dict[str, dict[str, str]] = {
     "h_3": {
-        "en": "This looks like an emergency. Call 108 for an ambulance right now, or go to the nearest hospital immediately.",
-        "hi": "यह आपात स्थिति लग रही है। तुरंत 108 पर कॉल करके एम्बुलेंस बुलाएँ, या नज़दीकी अस्पताल जाएँ।",
-        "te": "ఇది అత్యవసర పరిస్థితిలా ఉంది. వెంటనే 108కి ఫోన్ చేసి అంబులెన్స్ పిలవండి, లేదా దగ్గరలోని ఆసుపత్రికి వెళ్లండి.",
+        "en": "This looks like an emergency. Call 108 for an ambulance, or 112 for any emergency, right now, or go to the nearest hospital immediately.",
+        "hi": "यह आपात स्थिति लग रही है। तुरंत एम्बुलेंस के लिए 108 पर, या किसी भी आपात स्थिति के लिए 112 पर कॉल करें, या नज़दीकी अस्पताल जाएँ।",
+        "te": "ఇది అత్యవసర పరిస్థితిలా ఉంది. వెంటనే అంబులెన్స్ కోసం 108కి, లేదా ఏ అత్యవసరానికైనా 112కి ఫోన్ చేయండి, లేదా దగ్గరలోని ఆసుపత్రికి వెళ్లండి.",
     },
     "h_2": {
         "en": "You should see a doctor today. Please go to the nearest health centre or hospital.",

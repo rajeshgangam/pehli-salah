@@ -22,6 +22,10 @@
   .sample .tag{flex:none;font-size:.7rem;font-weight:700;color:#fff;background:var(--brand);border-radius:6px;padding:1px 6px;margin-top:2px}
   .sample .dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px}
   .sample small{display:block;color:var(--mute);font-size:.75rem}
+  .voicebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 14px;font-size:.88rem;color:var(--mute)}
+  .voicebar select{max-width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+  .voicebar button{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+  .voicebar .rl{margin-left:6px}.voicebar input{width:90px}
   #thenWrap{margin-top:8px;font-size:.9rem;color:var(--mute)}
   #thenBtn{border:1px dashed var(--brand);background:transparent;color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
   @media (max-width:880px){.layout{grid-template-columns:1fr;gap:0}aside{position:static;max-height:none;padding-bottom:0}}
@@ -65,6 +69,12 @@
   <p class="sub">Tell me what is wrong, in your language. I will tell you how urgent it is and what to do.</p>
 
   <div class="langs" id="langs" role="group" aria-label="Language"></div>
+  <div class="voicebar"><label for="voice">Voice</label>
+    <select id="voice" aria-label="Voice for spoken answers"></select>
+    <button id="voiceTest" type="button" title="Hear this voice">▶ Test</button>
+    <label for="rate" class="rl">Speed</label><input id="rate" type="range" min="0.7" max="1.2" step="0.05" value="0.95" aria-label="Speaking speed">
+  </div>
+  <div id="voiceNote" class="warn" hidden></div>
 
   <div class="stage">
     <button id="mic" aria-label="Tap and speak">🎙️</button>
@@ -86,7 +96,7 @@
     </div>
   </section>
 
-  <footer>Guidance only, not a diagnosis. In an emergency call <b>108</b>.</footer>
+  <footer>Guidance only, not a diagnosis. In an emergency call <b>108</b> (ambulance) or <b>112</b> (any emergency).</footer>
 </main>
 </div>
 
@@ -107,7 +117,7 @@ function renderLangs(){
   for(const l of LANGS){
     const b = document.createElement("button");
     b.textContent = l.label; b.setAttribute("aria-pressed", l===lang);
-    b.onclick = () => { lang = l; store.set("lang", l.code); profile=null; asked=null; renderLangs(); };
+    b.onclick = () => { lang = l; store.set("lang", l.code); profile=null; asked=null; renderLangs(); refreshVoices(); };
     $("langs").appendChild(b);
   }
 }
@@ -116,11 +126,56 @@ renderLangs();
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if(!SR) $("status").textContent = "Voice input needs Chrome or Edge. You can type below.";
 
+// ---- voices: the browser's own speech voices (free, offline, no key). Quality varies by device.
+const SAMPLE_LINE = {en:"If you feel worse, call 108.", hi:"अगर तबीयत बिगड़े, तो 108 पर कॉल करें।", te:"పరిస్థితి దిగజారితే 108కి ఫోన్ చేయండి."};
+const norm = v => v.lang.replace("_","-").toLowerCase();
+function voicesFor(l){
+  const all = ("speechSynthesis" in window) ? speechSynthesis.getVoices() : [];
+  const score = v => (norm(v) === l.bcp.toLowerCase() ? 4 : 0) + (/natural|neural|online|premium|enhanced|google/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  return all.filter(v => norm(v).startsWith(l.code)).sort((a, b) => score(b) - score(a));
+}
+let serverTts = false;   // set from /api/health: the container has a basic offline voice
+const SERVER_VOICE = "__server__";
+function useServerVoice(){ return serverTts && (voicesFor(lang).length === 0 || store.get("voice_" + lang.code) === SERVER_VOICE); }
+function chosenVoice(){
+  const list = voicesFor(lang), saved = store.get("voice_" + lang.code);
+  return list.find(v => v.name === saved) || list[0] || null;
+}
+function refreshVoices(){
+  const sel = $("voice"), list = voicesFor(lang), cur = chosenVoice();
+  sel.innerHTML = "";
+  if(!list.length && serverTts){ sel.disabled = false; $("voiceTest").disabled = false;
+    sel.innerHTML = '<option value="' + SERVER_VOICE + '">Built-in basic voice (offline)</option>';
+    $("voiceNote").hidden = false; $("voiceNote").textContent = "No " + lang.label + " voice on this device, so I am using the built-in basic voice. It sounds robotic but works anywhere."; return; }
+  if(!list.length){ sel.innerHTML = '<option>No voice on this device</option>'; sel.disabled = true; $("voiceTest").disabled = true;
+    $("voiceNote").hidden = false; $("voiceNote").textContent = "This device has no " + lang.label + " voice. Answers are shown as text. Install one in your system speech settings, or try Chrome on Android or Windows."; return; }
+  sel.disabled = false; $("voiceTest").disabled = false; $("voiceNote").hidden = true;
+  for(const v of list){ const o = document.createElement("option"); o.value = v.name; o.textContent = v.name + (v.localService ? "" : " (online)"); if(cur && v.name === cur.name && store.get("voice_" + lang.code) !== SERVER_VOICE) o.selected = true; sel.appendChild(o); }
+  if(serverTts){ const o = document.createElement("option"); o.value = SERVER_VOICE; o.textContent = "Built-in basic voice (offline)"; if(store.get("voice_" + lang.code) === SERVER_VOICE) o.selected = true; sel.appendChild(o); }
+}
+$("voice").onchange = () => { store.set("voice_" + lang.code, $("voice").value); refreshVoices(); speak(SAMPLE_LINE[lang.code]); };
+$("voiceTest").onclick = () => speak(SAMPLE_LINE[lang.code]);
+$("rate").value = store.get("rate") || "0.95";
+$("rate").onchange = () => store.set("rate", $("rate").value);
+if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged = refreshVoices; }
+
+let audioEl = null;
+async function speakServer(text){
+  try{
+    const r = await fetch("/api/tts", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text, lang: lang.code})});
+    if(!r.ok) return false;
+    if(audioEl) audioEl.pause();
+    audioEl = new Audio(URL.createObjectURL(await r.blob())); audioEl.playbackRate = parseFloat($("rate").value) / 0.95 || 1;
+    return await new Promise(res => { audioEl.onended = () => res(true); audioEl.onerror = () => res(false); audioEl.play().catch(() => res(false)); });
+  }catch(e){ return false; }
+}
 function speak(text){
-  if(!("speechSynthesis" in window)) return Promise.resolve(false);
+  if(audioEl) audioEl.pause();
+  if(useServerVoice()) return speakServer(text);
+  if(!("speechSynthesis" in window)) return serverTts ? speakServer(text) : Promise.resolve(false);
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.lang = lang.bcp; u.rate = 0.95;
-  const v = speechSynthesis.getVoices().find(v => v.lang.replace("_","-").toLowerCase().startsWith(lang.code));
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang.bcp; u.rate = parseFloat($("rate").value) || 0.95;
+  const v = chosenVoice();
   if(v) u.voice = v; else $("warn").textContent = "No " + lang.label + " voice on this device, so read the text above.";
   return new Promise(res => { u.onend = () => res(true); u.onerror = () => res(false); speechSynthesis.speak(u); });
 }
@@ -154,7 +209,7 @@ function pickSample(smp){
   stopListening();
   speechSynthesis.cancel();
   lang = LANGS.find(l => l.code === smp.lang) || lang; store.set("lang", lang.code);
-  profile = null; asked = null; pendingThen = smp.then || null; renderLangs();
+  profile = null; asked = null; pendingThen = smp.then || null; renderLangs(); refreshVoices();
   send(smp.text);
 }
 fetch("/api/samples").then(r => r.json()).then(list => {
@@ -204,8 +259,8 @@ function render(text, d){
   const notes = (d.notes||[]).length ? " · notes: " + d.notes.join(", ") : "";
   $("mode").textContent = (d.mode==="online" ? "Claude rephrased the vetted advice for speaking" : "Offline mode: built-in vetted text") + notes;
 }
-if("speechSynthesis" in window) speechSynthesis.getVoices();
-fetch("/api/health").then(r=>r.json()).then(h=>{ if(!h.llm) $("keynote").hidden = false; }).catch(()=>{});
+if("speechSynthesis" in window) { speechSynthesis.getVoices(); refreshVoices(); }
+fetch("/api/health").then(r=>r.json()).then(h=>{ if(!h.llm) $("keynote").hidden = false; serverTts = !!h.tts; refreshVoices(); }).catch(()=>{});
 </script>
 </body>
 </html>

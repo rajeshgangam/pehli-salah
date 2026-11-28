@@ -335,3 +335,8 @@ def test_bare_age_phrases():
     assert a("I am 25") == 25 and a("my son is 7") == 7 and a("she's 60 and has fever") == 60
     assert a("I am 3 days into fever") is None and a("I am 25 days sick") is None
     assert a("fever 103 degrees") is None
+
+
+def test_emergency_headline_names_108_and_112_in_all_languages():
+    for lang in ("en", "hi", "te"):
+        assert "108" in CATALOG["h_3"][lang] and "112" in CATALOG["h_3"][lang], lang
