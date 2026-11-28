@@ -10,7 +10,21 @@
   @media (prefers-color-scheme:dark){:root{--bg:#101614;--card:#18211e;--ink:#e8efeb;--mute:#9fb0a8;--line:#2a3833;--brand:#2dd4bf}}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans","Noto Sans Devanagari","Noto Sans Telugu",sans-serif}
-  main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+  .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;max-width:1140px;margin:0 auto;padding:0 16px}
+  main{min-width:0;max-width:720px;padding:20px 0 48px}
+  aside{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:20px 4px 24px 0}
+  aside summary{font-weight:700;cursor:pointer;list-style:none;font-size:1.05rem}
+  aside summary::-webkit-details-marker{display:none}
+  .hint{color:var(--mute);font-size:.85rem;margin:4px 0 12px}
+  .cat{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:14px 0 6px}
+  .sample{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;margin:0 0 6px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:.92rem;line-height:1.35;cursor:pointer}
+  .sample:hover,.sample:focus-visible{border-color:var(--brand);outline:none}
+  .sample .tag{flex:none;font-size:.7rem;font-weight:700;color:#fff;background:var(--brand);border-radius:6px;padding:1px 6px;margin-top:2px}
+  .sample .dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px}
+  .sample small{display:block;color:var(--mute);font-size:.75rem}
+  #thenWrap{margin-top:8px;font-size:.9rem;color:var(--mute)}
+  #thenBtn{border:1px dashed var(--brand);background:transparent;color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+  @media (max-width:880px){.layout{grid-template-columns:1fr;gap:0}aside{position:static;max-height:none;padding-bottom:0}}
   h1{font-size:1.4rem;margin:0}.sub{color:var(--mute);margin:2px 0 18px}
   .langs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
   .langs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;font-size:1rem;cursor:pointer}
@@ -38,6 +52,14 @@
 </style>
 </head>
 <body>
+<div class="layout">
+<aside>
+  <details id="samplesBox" open>
+    <summary>Try these examples</summary>
+    <p class="hint">Every example here is tested and gives the answer shown by its dot: <span style="color:var(--l0)">&#9679;</span> home care <span style="color:var(--l1)">&#9679;</span> doctor soon <span style="color:var(--l2)">&#9679;</span> doctor today <span style="color:var(--l3)">&#9679;</span> emergency. Tap one, or say it yourself.</p>
+    <div id="sampleList"></div>
+  </details>
+</aside>
 <main>
   <h1>Pehli Salah</h1>
   <p class="sub">Tell me what is wrong, in your language. I will tell you how urgent it is and what to do.</p>
@@ -48,6 +70,7 @@
     <button id="mic" aria-label="Tap and speak">🎙️</button>
     <div id="keynote" class="warn" hidden>AI key not set, so the app is running in offline mode (built-in vocabulary and vetted advice in English, Hindi and Telugu). Everything below still works.</div>
     <div id="status" aria-live="polite">Tap the microphone and speak</div>
+    <div id="thenWrap" hidden>Next, try answering: <button id="thenBtn" type="button"></button></div>
   </div>
 
   <form id="typed"><input id="text" type="text" placeholder="Or type here, e.g. my son has fever for 3 days" autocomplete="off"><button>Send</button></form>
@@ -65,6 +88,7 @@
 
   <footer>Guidance only, not a diagnosis. In an emergency call <b>108</b>.</footer>
 </main>
+</div>
 
 <script>
 const LANGS = [
@@ -76,7 +100,7 @@ const LEVEL = ["MILD · CARE AT HOME","SEE A DOCTOR SOON","SEE A DOCTOR TODAY","
 const $ = id => document.getElementById(id);
 const store = {get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 let lang = LANGS.find(l=>l.code===store.get("lang")) || LANGS[0];
-let profile = null, asked = null, rec = null, listening = false, lastSpoken = "";
+let profile = null, asked = null, rec = null, listening = false, lastSpoken = "", pendingThen = null;
 
 function renderLangs(){
   $("langs").innerHTML = "";
@@ -101,6 +125,10 @@ function speak(text){
   return new Promise(res => { u.onend = () => res(true); u.onerror = () => res(false); speechSynthesis.speak(u); });
 }
 
+function stopListening(){   // safe even if the recogniser is still starting up
+  if(rec){ rec.onstart = rec.onresult = rec.onerror = rec.onend = null; try{ rec.abort(); }catch(e){} }
+  listening = false; $("mic").classList.remove("listening");
+}
 function listen(){
   if(!SR) return;
   if(listening){ rec.stop(); return; }
@@ -120,7 +148,32 @@ $("mic").onclick = listen;
 $("listen").onclick = () => speak(lastSpoken);
 $("typed").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if(t){ $("text").value=""; send(t); } };
 
+const DOT = ["var(--l0)","var(--l1)","var(--l2)","var(--l3)"];
+const TAG = {en:"EN", hi:"हि", te:"తె"};
+function pickSample(smp){
+  stopListening();
+  speechSynthesis.cancel();
+  lang = LANGS.find(l => l.code === smp.lang) || lang; store.set("lang", lang.code);
+  profile = null; asked = null; pendingThen = smp.then || null; renderLangs();
+  send(smp.text);
+}
+fetch("/api/samples").then(r => r.json()).then(list => {
+  const box = $("sampleList"); let cat = "";
+  for(const smp of list){
+    if(smp.cat !== cat){ cat = smp.cat; const h = document.createElement("div"); h.className = "cat"; h.textContent = cat; box.appendChild(h); }
+    const b = document.createElement("button"); b.type = "button"; b.className = "sample";
+    const t = document.createElement("span"); t.className = "tag"; t.textContent = TAG[smp.lang] || smp.lang;
+    const d = document.createElement("span"); d.className = "dot"; d.style.background = DOT[smp.expect]; d.title = LEVEL[smp.expect];
+    const x = document.createElement("span"); x.textContent = smp.text;
+    if(smp.then){ const m = document.createElement("small"); m.textContent = "asks one follow-up question"; x.appendChild(m); }
+    b.append(t, d, x); b.onclick = () => pickSample(smp); box.appendChild(b);
+  }
+}).catch(() => { $("samplesBox").hidden = true; });
+if(window.matchMedia("(max-width:880px)").matches) $("samplesBox").open = false;
+$("thenBtn").onclick = () => { stopListening(); const t = pendingThen; pendingThen = null; $("thenWrap").hidden = true; if(t) send(t); };
+
 async function send(text){
+  stopListening();
   $("status").textContent = "Thinking…";
   let d;
   try{
@@ -130,6 +183,7 @@ async function send(text){
     d = await r.json();
   }catch(err){ $("status").textContent = "Could not reach the server. " + err.message; return; }
   render(text, d);
+  if(!d.done && pendingThen){ $("thenBtn").textContent = pendingThen; $("thenWrap").hidden = false; } else { $("thenWrap").hidden = true; if(d.done) pendingThen = null; }
   profile = d.done ? null : d.profile; asked = d.done ? null : d.asked;
   $("status").textContent = d.done ? "Tap the microphone to ask again" : "Listening for your answer…";
   lastSpoken = d.spoken;

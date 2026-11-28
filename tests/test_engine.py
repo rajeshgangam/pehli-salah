@@ -328,3 +328,10 @@ def test_who_cross_check_fixes():
     assert "t_zinc" in triage(P(("diarrhea",), age=3)).advice_keys
     assert "t_zinc" not in triage(P(("diarrhea",), age=30)).advice_keys
     assert "heart level" not in CATALOG["fa_snake"]["en"]
+
+
+def test_bare_age_phrases():
+    a = lambda t: lexicon.extract(t).age_years  # noqa: E731
+    assert a("I am 25") == 25 and a("my son is 7") == 7 and a("she's 60 and has fever") == 60
+    assert a("I am 3 days into fever") is None and a("I am 25 days sick") is None
+    assert a("fever 103 degrees") is None

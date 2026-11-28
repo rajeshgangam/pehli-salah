@@ -187,6 +187,9 @@ def extract_age(text: str, awaiting_age: bool) -> float | None:
     m = re.search(r"\b(?:age|aged)\s*(?:is\s*)?(\d{1,3})\b|उम्र\s*(\d{1,3})|వయసు\s*(\d{1,3})|వయస్సు\s*(\d{1,3})", text)
     if m:
         return float(next(g for g in m.groups() if g))
+    m = re.search(r"\b(?:i am|i'm|im|he is|she is|he's|she's|(?:my|our) (?:son|daughter|mother|father|mom|dad|wife|husband|baby|child|grandfather|grandmother) is) (\d{1,3})\b(?!\s*(?:days?|weeks?|months?|hours?|din|%|degrees?))", text)
+    if m and 0 < float(m.group(1)) < 120:
+        return float(m.group(1))
     for pat, age in AGE_WORDS:
         if re.search(pat, text):
             return age

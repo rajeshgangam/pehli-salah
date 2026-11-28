@@ -38,6 +38,10 @@ model is used only where language flexibility is needed (understanding speech, s
 
 Failure behaviour: if the LLM is down, refuses, or returns a bad translation, the app silently falls back to the offline path (see `notes` in the API response and UI).
 
+## Try it: sample prompts
+
+The left sidebar lists 16 example prompts in English, Hindi and Telugu (chest pain, fever, bites, first aid, private health). Tap one to run it; two-step ones show a "Next, try answering" chip. The list lives in `app/samples.py` and `tests/test_samples.py` runs every sample through the pipeline and checks its stated urgency, so every example shown is tested.
+
 ## Flow details
 
 - One follow-up voice question at most ("Who is unwell, and how old?"), skipped when the symptoms already look like an emergency. The mic reopens automatically.

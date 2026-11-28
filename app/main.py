@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from . import lexicon, llm
 from .catalog import line
 from .engine import Profile, triage
+from .samples import SAMPLES
 
 log = logging.getLogger("pehlisalah")
 app = FastAPI(title="Pehli Salah")
@@ -75,6 +76,11 @@ def api_triage(req: TriageRequest):
         spoken = " ".join(llm.offline_lines(result.advice_keys, lang))
     return {"mode": mode, "profile": profile, "result": result, "spoken": spoken,
             "advice_en": lines_en, "asked": None, "done": True, "notes": notes}
+
+
+@app.get("/api/samples")
+def samples():
+    return [{k: v for k, v in x.items() if k != "expect"} | {"expect": x["expect"]} for x in SAMPLES]
 
 
 @app.get("/api/health")
