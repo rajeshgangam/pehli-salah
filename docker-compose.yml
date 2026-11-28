@@ -1,0 +1,9 @@
+services:
+  pehli-salah:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Optional: leave unset to run fully offline.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PEHLISALAH_MODEL: ${PEHLISALAH_MODEL:-claude-opus-5-5}

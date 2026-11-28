@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pehli Salah</title>
+<style>
+  :root{--bg:#f6f7f4;--card:#fff;--ink:#1d2a24;--mute:#5c6b63;--line:#dfe5df;--brand:#0f766e;
+    --l0:#15803d;--l1:#a16207;--l2:#c2410c;--l3:#b91c1c}
+  @media (prefers-color-scheme:dark){:root{--bg:#101614;--card:#18211e;--ink:#e8efeb;--mute:#9fb0a8;--line:#2a3833;--brand:#2dd4bf}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans","Noto Sans Devanagari","Noto Sans Telugu",sans-serif}
+  main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-size:1.4rem;margin:0}.sub{color:var(--mute);margin:2px 0 18px}
+  .langs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .langs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;font-size:1rem;cursor:pointer}
+  .langs button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .stage{text-align:center;margin:10px 0 18px}
+  #mic{width:112px;height:112px;border-radius:50%;border:0;background:var(--brand);color:#fff;font-size:2.6rem;cursor:pointer;box-shadow:0 6px 20px #0f766e55}
+  #mic.listening{animation:pulse 1.1s infinite;background:var(--l3)}
+  @keyframes pulse{50%{box-shadow:0 0 0 18px #b91c1c22}}
+  #status{margin-top:10px;color:var(--mute);min-height:1.5em}
+  form{display:flex;gap:8px;margin:0 0 18px}
+  input[type=text]{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:1rem}
+  form button{padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .badge{display:inline-block;color:#fff;font-weight:700;padding:3px 12px;border-radius:999px;font-size:.85rem;letter-spacing:.04em}
+  .l0{background:var(--l0)}.l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3)}
+  #spoken{font-size:1.15rem;margin:10px 0 0}
+  .pipe h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 8px}
+  .step{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:0 0 12px}
+  .step b{display:block;font-size:.85rem}.step span,.step li{color:var(--mute);font-size:.92rem}
+  .step ul{margin:4px 0 0;padding-left:18px}
+  code{background:var(--bg);padding:1px 6px;border-radius:6px}
+  .warn{color:var(--l1);font-size:.9rem;margin:6px 0 0}
+  #listen{margin-top:8px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:1rem}
+  footer{color:var(--mute);font-size:.85rem;margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pehli Salah</h1>
+  <p class="sub">Tell me what is wrong, in your language. I will tell you how urgent it is and what to do.</p>
+
+  <div class="langs" id="langs" role="group" aria-label="Language"></div>
+
+  <div class="stage">
+    <button id="mic" aria-label="Tap and speak">🎙️</button>
+    <div id="keynote" class="warn" hidden>AI key not set, so the app is running in offline mode (built-in vocabulary and vetted advice in English, Hindi and Telugu). Everything below still works.</div>
+    <div id="status" aria-live="polite">Tap the microphone and speak</div>
+  </div>
+
+  <form id="typed"><input id="text" type="text" placeholder="Or type here, e.g. my son has fever for 3 days" autocomplete="off"><button>Send</button></form>
+
+  <section id="out" hidden>
+    <div class="card"><span id="badge" class="badge"></span><p id="spoken"></p><button id="listen" hidden>🔊 Listen (use earphones)</button><div id="priv" class="warn" hidden>Private topic: I will not read this aloud on the speaker.</div><div id="warn" class="warn"></div></div>
+    <div class="card pipe">
+      <h2>How this answer was made</h2>
+      <div class="step"><b>1 · I heard</b><span id="heard"></span></div>
+      <div class="step"><b>2 · Understood as (language model → structured)</b><span id="understood"></span></div>
+      <div class="step"><b>3 · Rules engine decided (no AI, same input → same answer)</b><ul id="rules"></ul></div>
+      <div class="step"><b>4 · Told back in your language</b><span id="mode"></span></div>
+    </div>
+  </section>
+
+  <footer>Guidance only, not a diagnosis. In an emergency call <b>108</b>.</footer>
+</main>
+
+<script>
+const LANGS = [
+  {code:"en", bcp:"en-IN", label:"English"},
+  {code:"hi", bcp:"hi-IN", label:"हिन्दी"},
+  {code:"te", bcp:"te-IN", label:"తెలుగు"},
+];
+const LEVEL = ["MILD · CARE AT HOME","SEE A DOCTOR SOON","SEE A DOCTOR TODAY","EMERGENCY · CALL 108"];
+const $ = id => document.getElementById(id);
+const store = {get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+let lang = LANGS.find(l=>l.code===store.get("lang")) || LANGS[0];
+let profile = null, asked = null, rec = null, listening = false, lastSpoken = "";
+
+function renderLangs(){
+  $("langs").innerHTML = "";
+  for(const l of LANGS){
+    const b = document.createElement("button");
+    b.textContent = l.label; b.setAttribute("aria-pressed", l===lang);
+    b.onclick = () => { lang = l; store.set("lang", l.code); profile=null; asked=null; renderLangs(); };
+    $("langs").appendChild(b);
+  }
+}
+renderLangs();
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(!SR) $("status").textContent = "Voice input needs Chrome or Edge. You can type below.";
+
+function speak(text){
+  if(!("speechSynthesis" in window)) return Promise.resolve(false);
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang.bcp; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find(v => v.lang.replace("_","-").toLowerCase().startsWith(lang.code));
+  if(v) u.voice = v; else $("warn").textContent = "No " + lang.label + " voice on this device, so read the text above.";
+  return new Promise(res => { u.onend = () => res(true); u.onerror = () => res(false); speechSynthesis.speak(u); });
+}
+
+function listen(){
+  if(!SR) return;
+  if(listening){ rec.stop(); return; }
+  speechSynthesis.cancel();
+  rec = new SR(); rec.lang = lang.bcp; rec.interimResults = true; rec.maxAlternatives = 1;
+  let finalText = "";
+  rec.onstart = () => { listening = true; $("mic").classList.add("listening"); $("status").textContent = "Listening…"; };
+  rec.onresult = e => {
+    let t = ""; for(const r of e.results){ t += r[0].transcript; if(r.isFinal) finalText = t; }
+    $("status").textContent = t;
+  };
+  rec.onerror = e => { $("status").textContent = e.error === "not-allowed" ? "Please allow the microphone." : e.error === "no-speech" ? "I did not hear anything. Tap and try again." : "Voice error: " + e.error; };
+  rec.onend = () => { listening = false; $("mic").classList.remove("listening"); if(finalText) send(finalText); };
+  rec.start();
+}
+$("mic").onclick = listen;
+$("listen").onclick = () => speak(lastSpoken);
+$("typed").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if(t){ $("text").value=""; send(t); } };
+
+async function send(text){
+  $("status").textContent = "Thinking…";
+  let d;
+  try{
+    const r = await fetch("/api/triage", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({text, lang: lang.code, profile, asked})});
+    if(!r.ok) throw new Error(r.status);
+    d = await r.json();
+  }catch(err){ $("status").textContent = "Could not reach the server. " + err.message; return; }
+  render(text, d);
+  profile = d.done ? null : d.profile; asked = d.done ? null : d.asked;
+  $("status").textContent = d.done ? "Tap the microphone to ask again" : "Listening for your answer…";
+  lastSpoken = d.spoken;
+  if(d.result.sensitive && d.done){ $("listen").hidden = false; $("priv").hidden = false; }
+  else { $("listen").hidden = true; $("priv").hidden = true; await speak(d.spoken); }
+  if(!d.done) listen();   // follow-up question: open the mic again, hands-free
+}
+
+function render(text, d){
+  $("out").hidden = false; $("warn").textContent = "";
+  const lv = d.result.level;
+  $("badge").className = "badge l" + lv; $("badge").textContent = d.done ? LEVEL[lv] : "ONE QUESTION";
+  $("spoken").textContent = d.spoken;
+  $("heard").textContent = " “" + text + "”";
+  const p = d.profile, ss = p.symptoms.map(s => `${s.id}${s.severity!=="unknown"?" ("+s.severity+")":""}${s.duration_days!=null?" "+s.duration_days+"d":""}`);
+  $("understood").innerHTML = ss.length ? ss.map(s=>`<code>${s}</code>`).join(" ") + (p.age_years!=null?` · age <code>${+p.age_years.toFixed(2)}</code>`:"") + (p.pregnant?" · <code>pregnant</code>":"") : "no symptom recognised";
+  $("rules").innerHTML = d.result.findings.length ? d.result.findings.sort((a,b)=>b.level-a.level).map(f=>`<li><code>${f.reason}</code> → level ${f.level}</li>`).join("") : "<li>No warning rules fired</li>";
+  const notes = (d.notes||[]).length ? " · notes: " + d.notes.join(", ") : "";
+  $("mode").textContent = (d.mode==="online" ? "Claude rephrased the vetted advice for speaking" : "Offline mode: built-in vetted text") + notes;
+}
+if("speechSynthesis" in window) speechSynthesis.getVoices();
+fetch("/api/health").then(r=>r.json()).then(h=>{ if(!h.llm) $("keynote").hidden = false; }).catch(()=>{});
+</script>
+</body>
+</html>
